@@ -14,10 +14,11 @@ pers_x, pers_y = 50, 100
 wall_squares = [((200,200,200), 10, HEIGHT - 200, WIDTH - 10, HEIGHT - 100), ((150,150,150), 30, HEIGHT - 500, 230, HEIGHT - 450), ((150,150,150), WIDTH - 230, HEIGHT - 400, WIDTH - 30, HEIGHT - 350), ((150,150,150), WIDTH // 2 - 165, HEIGHT - 450, WIDTH // 2 + 165, HEIGHT - 400)]
 jump_speed = 5
 move_speed = 5
-jump_height = 200
+jump_height = 250
 cur_jump_height = 0
 is_jumping = False
 can_jump = False
+text = 'None'
 
 
 with mp_pose.Pose(
@@ -47,9 +48,9 @@ with mp_pose.Pose(
             y1 = landmarks[29].y
             y2 = landmarks[30].y
             dist = math.sqrt((x2 - x1) ** 2 + (y2 - y1) ** 2)
-            if (abs(landmarks[29].y - landmarks[25].y) < 0.1 and abs(landmarks[30].y - landmarks[26].y) < 0.1) or (abs(landmarks[29].y - landmarks[23].y) < 0.1 and abs(landmarks[30].y - landmarks[24].y) < 0.1) and landmarks[12].y < 0.5:
+            if (abs(landmarks[29].y - landmarks[25].y) < 0.1 and abs(landmarks[30].y - landmarks[26].y) < 0.1) or (abs(landmarks[29].y - landmarks[23].y) < 0.1 and abs(landmarks[30].y - landmarks[24].y) < 0.1) and landmarks[12].y < 0.4 and landmarks[13].y < 0.4:
                 text = "jump"
-            elif landmarks[12].y > 0.5:
+            elif landmarks[12].y > 0.4:
                 text = "sit"
             elif landmarks[12].z * landmarks[11].z < 0:
                 if dist > 0.1:
@@ -92,16 +93,16 @@ with mp_pose.Pose(
             if cur_jump_height >= jump_height:
                 is_jumping = False
 
-        if keyboard.is_pressed('a'):
+        if text == "going left":
             x -= move_speed
-        elif keyboard.is_pressed('d'):
+        elif text == "going right":
             x += move_speed
-        elif (keyboard.is_pressed('w') or keyboard.is_pressed('space')) and not is_jumping and can_jump:
+        elif text == "jump" and not is_jumping and can_jump:
             is_jumping = True
             can_jump = False
             cur_jump_height = 0
 
-        cv2.imshow('Определение позы', game_view)
-
+        cv2.imshow('Игр', game_view)
+        cv2.imshow('Определение позы', image)
         if cv2.waitKey(10) and keyboard.is_pressed('q'):
             break
