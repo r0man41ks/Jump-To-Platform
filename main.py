@@ -1,7 +1,7 @@
 import cv2
 import mediapipe as mp
 import math
-import keyboard
+import time
 import numpy as np
 
 mp_drawing = mp.solutions.drawing_utils
@@ -20,7 +20,8 @@ is_jumping = False
 can_jump = False
 text = 'None'
 
-
+last_save = time.time()
+last_landmarks = {}
 with mp_pose.Pose(
         min_detection_confidence=0.3,
         min_tracking_confidence=0.3,
@@ -43,12 +44,18 @@ with mp_pose.Pose(
         #позы
         if results.pose_landmarks:
             landmarks = results.pose_landmarks.landmark
+            if time.time() - last_save >= 0.35:
+                last_landmarks = landmarks
+                last_save = time.time()
             x1 = landmarks[29].x
             x2 = landmarks[30].x
             y1 = landmarks[29].y
             y2 = landmarks[30].y
             dist = math.sqrt((x2 - x1) ** 2 + (y2 - y1) ** 2)
-            if (abs(landmarks[29].y - landmarks[25].y) < 0.1 and abs(landmarks[30].y - landmarks[26].y) < 0.1) or (abs(landmarks[29].y - landmarks[23].y) < 0.1 and abs(landmarks[30].y - landmarks[24].y) < 0.1) and landmarks[12].y < 0.4 and landmarks[13].y < 0.4:
+            jumpY = 0.05
+            if (last_landmarks != {} and landmarks[31].y - last_landmarks[31].y >= jumpY) and (landmarks[32].y - last_landmarks[32].y >= jumpY):
+                text = "jump"
+            elif (abs(landmarks[29].y - landmarks[25].y) < 0.1 and abs(landmarks[30].y - landmarks[26].y) < 0.1) or (abs(landmarks[29].y - landmarks[23].y) < 0.1 and abs(landmarks[30].y - landmarks[24].y) < 0.1) and landmarks[12].y < 0.4 and landmarks[13].y < 0.4:
                 text = "jump"
             elif landmarks[12].y > 0.4:
                 text = "sit"
@@ -104,5 +111,5 @@ with mp_pose.Pose(
 
         cv2.imshow('Игр', game_view)
         cv2.imshow('Определение позы', image)
-        if cv2.waitKey(10) and keyboard.is_pressed('q'):
+        if cv2.waitKey(10) and 1 == 0:
             break
