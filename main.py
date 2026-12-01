@@ -10,23 +10,40 @@ clock = pygame.time.Clock()
 mp_drawing = mp.solutions.drawing_utils
 mp_pose = mp.solutions.pose
 
-cap = cv2.VideoCapture(1, cv2.CAP_DSHOW)
+cap = cv2.VideoCapture(0, cv2.CAP_DSHOW)
 WIDTH, HEIGHT = (1152, 864)
 screen = pygame.display.set_mode((WIDTH, HEIGHT))
 x, y = WIDTH // 2, HEIGHT - 350
-pers_x, pers_y = 50, 100
+pers_x, pers_y = 65, 128
 wall_squares = [((200,200,200), 10, HEIGHT - 200, WIDTH - 20, 100), ((150,150,150), 30, HEIGHT - 500, 200, 50), ((150,150,150), WIDTH - 230, HEIGHT - 400, 200, 50), ((150,150,150), WIDTH // 2 - 165, HEIGHT - 450, 230, 50)]
-jump_speed = 5
-move_speed = 5
+jump_speed = 10
+move_speed = 7
 jump_height = 250
 cur_jump_height = 0
 is_jumping = False
 can_jump = False
 text = 'None'
+is_flipped = False
 
 last_save = time.time()
 last_landmarks = {}
 
+def load_image(name, width, height):
+    try:
+        return pygame.transform.scale(pygame.image.load("images/"+name).convert_alpha(), (width, height))
+    except:
+        erorr_surf = pygame.Surface((width, height))
+        pygame.draw.rect(erorr_surf, (0, 0, 0), pygame.Rect(0, 0, width//2, height//2))
+        pygame.draw.rect(erorr_surf, (139, 0, 255), pygame.Rect(width//2, 0, math.ceil(width / 2), height // 2))
+        pygame.draw.rect(erorr_surf, (139, 0, 255), pygame.Rect(0, height//2, width // 2, height // 2))
+        pygame.draw.rect(erorr_surf, (0, 0, 0),
+                         pygame.Rect(width // 2, height//2, math.ceil(width/2), math.ceil(height / 2)))
+        return erorr_surf
+
+walk = [load_image("11.png", pers_x, pers_y), load_image("12.png", pers_x, pers_y)]
+walk_frame = 0
+idle = [load_image("01.png", pers_x, pers_y), load_image("02.png", pers_x, pers_y), load_image("03.png", pers_x, pers_y), load_image("04.png", pers_x, pers_y)]
+idle_frame = 0
 def check_collision(new_x, new_y, p_w, p_h, walls):
     player_rect = pygame.Rect(new_x, new_y, p_w, p_h)
     for wall in walls:
@@ -44,7 +61,7 @@ with mp_pose.Pose(
         if not ret:
             print("Ошибка Камеры")
             break
-        screen.fill((0, 0, 0))
+        screen.fill((0, 100, 100))
         image = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
         image = cv2.flip(image, 1)
         image.flags.writeable = False
@@ -70,14 +87,14 @@ with mp_pose.Pose(
             elif (abs(landmarks[29].y - landmarks[25].y) < 0.1 and abs(landmarks[30].y - landmarks[26].y) < 0.1) or (abs(landmarks[29].y - landmarks[23].y) < 0.1 and abs(landmarks[30].y - landmarks[24].y) < 0.1):
                 text = "jump"
             elif landmarks[12].z * landmarks[11].z < 0:
-                if dist > 0.1:
+                if dist > 0.07:
                     text = "going "
                 else:
                     text = "idle "
                 if landmarks[12].z > 0:
-                    text += "right"
-                else:
                     text += "left"
+                else:
+                    text += "right"
             elif landmarks[15].y < landmarks[0].y and landmarks[16].y < landmarks[0].y:
                 text = "king"
             else:
@@ -92,7 +109,18 @@ with mp_pose.Pose(
             cv2.putText(image, text, (0, 300), cv2.FONT_HERSHEY_SIMPLEX, 5, (0, 255, 255), 3)
 
         #отрисовка персов
-        pygame.draw.rect(screen, (0,0,255), pygame.Rect(x,y,pers_x, pers_y))
+        if is_flipped:
+            if "going left" == text:
+                screen.blit(walk[walk_frame], (x, y))
+            else:
+                screen.blit(pygame.transform.flip(idle[idle_frame], True, False), (x, y))
+        else:
+            if "going right" == text:
+                screen.blit(pygame.transform.flip(walk[walk_frame], True, False), (x, y))
+            else:
+                screen.blit(idle[idle_frame], (x, y))
+        idle_frame = (idle_frame + 1) % (len(idle))
+        walk_frame = (walk_frame + 1) % (len(walk))
         for wall in wall_squares:
             pygame.draw.rect(screen, wall[0], (wall[1], wall[2], wall[3], wall[4]))
         if not check_collision(x,y+jump_speed, pers_x, pers_y, wall_squares) and not is_jumping:
@@ -111,13 +139,14 @@ with mp_pose.Pose(
 
         if text == "going left" and not check_collision(x-move_speed,y, pers_x, pers_y, wall_squares):
             x -= move_speed
+            is_flipped = True
         elif text == "going right" and not check_collision(x+move_speed,y, pers_x, pers_y, wall_squares):
             x += move_speed
+            is_flipped = False
         elif text == "jump" and not is_jumping and can_jump:
             is_jumping = True
             can_jump = False
             cur_jump_height = 0
-
         pygame.display.flip()
         clock.tick(60)
         cv2.imshow('Определение позы', image)
