@@ -18,7 +18,7 @@ pers_x, pers_y = 65, 128
 wall_squares = [((200,200,200), 10, HEIGHT - 200, WIDTH - 20, 100), ((150,150,150), 30, HEIGHT - 500, 200, 50), ((150,150,150), WIDTH - 230, HEIGHT - 400, 200, 50), ((150,150,150), WIDTH // 2 - 165, HEIGHT - 450, 230, 50)]
 jump_speed = 10
 move_speed = 7
-jump_height = 250
+jump_height = 300
 cur_jump_height = 0
 is_jumping = False
 can_jump = False
@@ -40,7 +40,7 @@ def load_image(name, width, height):
                          pygame.Rect(width // 2, height//2, math.ceil(width/2), math.ceil(height / 2)))
         return erorr_surf
 
-walk = [load_image("11.png", pers_x, pers_y), load_image("12.png", pers_x, pers_y)]
+walk = [load_image("13.png", pers_x, pers_y), load_image("14.png", pers_x, pers_y)]
 walk_frame = 0
 idle = [load_image("01.png", pers_x, pers_y), load_image("02.png", pers_x, pers_y), load_image("03.png", pers_x, pers_y), load_image("04.png", pers_x, pers_y)]
 idle_frame = 0
@@ -110,12 +110,16 @@ with mp_pose.Pose(
 
         #отрисовка персов
         if is_flipped:
-            if "going left" == text:
+            if is_jumping or not check_collision(x,y+jump_speed, pers_x, pers_y, wall_squares):
+                screen.blit(load_image("jump.png", pers_x + 10, pers_y), (x, y))
+            elif "going left" == text:
                 screen.blit(walk[walk_frame], (x, y))
             else:
                 screen.blit(pygame.transform.flip(idle[idle_frame], True, False), (x, y))
         else:
-            if "going right" == text:
+            if is_jumping or not check_collision(x,y+jump_speed, pers_x, pers_y, wall_squares):
+                screen.blit(pygame.transform.flip(load_image("jump.png", pers_x + 10, pers_y), True, False), (x, y))
+            elif "going right" == text:
                 screen.blit(pygame.transform.flip(walk[walk_frame], True, False), (x, y))
             else:
                 screen.blit(idle[idle_frame], (x, y))
