@@ -15,7 +15,7 @@ WIDTH, HEIGHT = (1152, 864)
 screen = pygame.display.set_mode((WIDTH, HEIGHT))
 x, y = WIDTH // 2, HEIGHT - 350
 pers_x, pers_y = 65, 128
-wall_squares = [((200,200,200), 10, HEIGHT - 200, WIDTH - 20, 100), ((150,150,150), 30, HEIGHT - 500, 200, 50), ((150,150,150), WIDTH - 230, HEIGHT - 400, 200, 50), ((150,150,150), WIDTH // 2 - 165, HEIGHT - 450, 230, 50)]
+wall_squares = [[(200,200,200), 10, HEIGHT - 200, WIDTH - 20, 100], [(150,150,150), 30, HEIGHT - 500, 200, 50], [(150,150,150), WIDTH - 230, HEIGHT - 400, 200, 50], [(150,150,150), WIDTH // 2 - 165, HEIGHT - 450, 230, 50]]
 jump_speed = 10
 move_speed = 7
 jump_height = 300
@@ -24,6 +24,7 @@ is_jumping = False
 can_jump = False
 text = 'None'
 is_flipped = False
+speed_up = 1
 
 last_save = time.time()
 last_landmarks = {}
@@ -127,9 +128,13 @@ with mp_pose.Pose(
         walk_frame = (walk_frame + 1) % (len(walk))
         for wall in wall_squares:
             pygame.draw.rect(screen, wall[0], (wall[1], wall[2], wall[3], wall[4]))
+            wall[2] = wall[2] + speed_up
         if not check_collision(x,y+jump_speed, pers_x, pers_y, wall_squares) and not is_jumping:
             y += jump_speed
             can_jump = False
+        elif not check_collision(x,y+1, pers_x, pers_y, wall_squares) and not is_jumping:
+            y += 1
+            can_jump = True
         elif not is_jumping:
             can_jump = True
 
