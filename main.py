@@ -4,18 +4,20 @@ import math
 import time
 import numpy as np
 import pygame
+import wall_list
 
 pygame.init()
 clock = pygame.time.Clock()
 mp_drawing = mp.solutions.drawing_utils
 mp_pose = mp.solutions.pose
+font = pygame.font.SysFont(None, 36)
 
 cap = cv2.VideoCapture(0, cv2.CAP_DSHOW)
-WIDTH, HEIGHT = (1152, 864)
-screen = pygame.display.set_mode((WIDTH, HEIGHT))
+WIDTH, HEIGHT = (1000, 700)
+screen = pygame.display.set_mode((WIDTH, HEIGHT), pygame.RESIZABLE)
 x, y = WIDTH // 2, HEIGHT - 350
 pers_x, pers_y = 65, 128
-wall_squares = [[(200,200,200), 10, HEIGHT - 200, WIDTH - 20, 100], [(150,150,150), 30, HEIGHT - 500, 200, 50], [(150,150,150), WIDTH - 230, HEIGHT - 400, 200, 50], [(150,150,150), WIDTH // 2 - 165, HEIGHT - 450, 230, 50]]
+wall_squares = wall_list.wall_squares
 jump_speed = 10
 move_speed = 7
 jump_height = 300
@@ -24,7 +26,8 @@ is_jumping = False
 can_jump = False
 text = 'None'
 is_flipped = False
-speed_up = 1
+speed_up = 4
+height = 0
 
 last_save = time.time()
 last_landmarks = {}
@@ -40,7 +43,6 @@ def load_image(name, width, height):
         pygame.draw.rect(erorr_surf, (0, 0, 0),
                          pygame.Rect(width // 2, height//2, math.ceil(width/2), math.ceil(height / 2)))
         return erorr_surf
-
 walk = [load_image("13.png", pers_x, pers_y), load_image("14.png", pers_x, pers_y)]
 walk_frame = 0
 idle = [load_image("01.png", pers_x, pers_y), load_image("02.png", pers_x, pers_y), load_image("03.png", pers_x, pers_y), load_image("04.png", pers_x, pers_y)]
@@ -74,7 +76,7 @@ with mp_pose.Pose(
         #позы
         if results.pose_landmarks:
             landmarks = results.pose_landmarks.landmark
-            if time.time() - last_save >= 0.35:
+            if time.time() - last_save >= 0.3:
                 last_landmarks = landmarks
                 last_save = time.time()
             x1 = landmarks[29].x
@@ -82,7 +84,7 @@ with mp_pose.Pose(
             y1 = landmarks[29].y
             y2 = landmarks[30].y
             dist = math.sqrt((x2 - x1) ** 2 + (y2 - y1) ** 2)
-            jumpY = 0.05
+            jumpY = 0.1
             if (last_landmarks != {} and landmarks[31].y - last_landmarks[31].y >= jumpY) and (landmarks[32].y - last_landmarks[32].y >= jumpY):
                 text = "jump"
             elif (abs(landmarks[29].y - landmarks[25].y) < 0.1 and abs(landmarks[30].y - landmarks[26].y) < 0.1) or (abs(landmarks[29].y - landmarks[23].y) < 0.1 and abs(landmarks[30].y - landmarks[24].y) < 0.1):
@@ -128,16 +130,17 @@ with mp_pose.Pose(
         walk_frame = (walk_frame + 1) % (len(walk))
         for wall in wall_squares:
             pygame.draw.rect(screen, wall[0], (wall[1], wall[2], wall[3], wall[4]))
-            wall[2] = wall[2] + speed_up
+            wall[2] = wall[2] + speed_up//1
         if not check_collision(x,y+jump_speed, pers_x, pers_y, wall_squares) and not is_jumping:
             y += jump_speed
             can_jump = False
-        elif not check_collision(x,y+1, pers_x, pers_y, wall_squares) and not is_jumping:
-            y += 1
+        elif not check_collision(x,y+speed_up, pers_x, pers_y, wall_squares) and not is_jumping:
+            y += speed_up
             can_jump = True
         elif not is_jumping:
             can_jump = True
-
+        speed_up += 0.001
+        height += speed_up
         if is_jumping:
             y -= jump_speed
             cur_jump_height += jump_speed
@@ -156,6 +159,7 @@ with mp_pose.Pose(
             is_jumping = True
             can_jump = False
             cur_jump_height = 0
+        screen.blit(font.render(f"Высота: {int(height//100)}", True, (255, 255, 255)), (10,10))
         pygame.display.flip()
         clock.tick(60)
         cv2.imshow('Определение позы', image)
