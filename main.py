@@ -4,10 +4,12 @@ import math
 import time
 import numpy as np
 import pygame
-import wall_list
 import random
 
 pygame.init()
+
+import wall_list
+
 clock = pygame.time.Clock()
 mp_drawing = mp.solutions.drawing_utils
 mp_pose = mp.solutions.pose
@@ -19,7 +21,7 @@ screen = pygame.display.set_mode((WIDTH, HEIGHT), pygame.RESIZABLE)
 x, y = WIDTH // 2, HEIGHT - 350
 pers_x, pers_y = 65, 128
 wall_squares = wall_list.wall_squares
-jump_speed = 10
+jump_speed = 20
 move_speed = 7
 jump_height = 300
 cur_jump_height = 0
@@ -27,7 +29,7 @@ is_jumping = False
 can_jump = False
 text = 'None'
 is_flipped = False
-speed_up = 4
+speed_up = 1
 height = 0
 clouds_move_x = 0
 
@@ -50,7 +52,15 @@ walk = [load_image("13.png", pers_x, pers_y), load_image("14.png", pers_x, pers_
 walk_frame = 0
 idle = [load_image("01.png", pers_x, pers_y), load_image("02.png", pers_x, pers_y), load_image("03.png", pers_x, pers_y), load_image("04.png", pers_x, pers_y)]
 idle_frame = 0
+jump_img = load_image("jump.png", pers_x + 10, pers_y)
+
+walk_flipped = [pygame.transform.flip(img, True, False) for img in walk]
+idle_flipped = [pygame.transform.flip(img, True, False) for img in idle]
+jump_img_flipped = pygame.transform.flip(jump_img, True, False)
+
 clouds_list = []
+bg_image = load_image('background.png', WIDTH, HEIGHT)
+
 for i in range(-1, 5):
     clouds_list.append(pygame.transform.flip(load_image("cloud.png", 562, 323), random.choice([True, False]), False))
 def check_collision(new_x, new_y, p_w, p_h, walls):
@@ -67,10 +77,11 @@ with mp_pose.Pose(
         model_complexity=0) as pose:
     while cap.isOpened():
         ret, frame = cap.read()
+        pygame.event.pump()
         if not ret:
             print("Ошибка Камеры")
             break
-        screen.blit(load_image('background.png', WIDTH, HEIGHT), (0,0))
+        screen.blit(bg_image, (0,0))
         image = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
         image = cv2.flip(image, 1)
         image.flags.writeable = False
@@ -119,23 +130,24 @@ with mp_pose.Pose(
 
         #отрисовка персов
         if is_flipped:
-            if is_jumping or not check_collision(x,y+jump_speed, pers_x, pers_y, wall_squares):
-                screen.blit(load_image("jump.png", pers_x + 10, pers_y), (x, y))
+            if is_jumping or not check_collision(x, y + jump_speed, pers_x, pers_y, wall_squares):
+                screen.blit(jump_img, (x, y))
             elif "going left" == text:
                 screen.blit(walk[walk_frame], (x, y))
             else:
-                screen.blit(pygame.transform.flip(idle[idle_frame], True, False), (x, y))
+                screen.blit(idle_flipped[idle_frame], (x, y))
         else:
-            if is_jumping or not check_collision(x,y+jump_speed, pers_x, pers_y, wall_squares):
-                screen.blit(pygame.transform.flip(load_image("jump.png", pers_x + 10, pers_y), True, False), (x, y))
+            if is_jumping or not check_collision(x, y + jump_speed, pers_x, pers_y, wall_squares):
+                screen.blit(jump_img_flipped, (x, y))
             elif "going right" == text:
-                screen.blit(pygame.transform.flip(walk[walk_frame], True, False), (x, y))
+                screen.blit(walk_flipped[walk_frame], (x, y))
             else:
                 screen.blit(idle[idle_frame], (x, y))
         idle_frame = (idle_frame + 1) % (len(idle))
         walk_frame = (walk_frame + 1) % (len(walk))
         for wall in wall_squares:
-            screen.blit(load_image(wall[0], wall[3], wall[4]+wall_list.pogreshonst * 2), (wall[1], wall[2]-wall_list.pogreshonst))
+            if (wall[4]+wall_list.pogreshonst * 2) + wall[2] >= 0 or wall[2] < HEIGHT:
+                screen.blit(wall[0], (wall[1], wall[2]-wall_list.pogreshonst))
             wall[2] = wall[2] + speed_up//1
         if not check_collision(x,y+jump_speed, pers_x, pers_y, wall_squares) and not is_jumping:
             y += jump_speed
@@ -168,9 +180,11 @@ with mp_pose.Pose(
         screen.blit(font.render(f"Высота: {int(height//100)}", True, (255, 255, 255)), (10,10))
         for cloud_id in range(len(clouds_list)):
             screen.blit(clouds_list[cloud_id], (((WIDTH // 5) * (cloud_id-1) + clouds_move_x)%(WIDTH+clouds_list[cloud_id].get_width())-clouds_list[cloud_id].get_width(), HEIGHT - 150))
-            clouds_move_x += 0.1
+        clouds_move_x += 1
         pygame.display.flip()
-        clock.tick(60)
-        cv2.imshow('Определение позы', image)
-        if cv2.waitKey(10) & 0xFF == 27:
-            break
+        clock.tick(120)
+        #cv2.imshow('Определение позы', image)
+
+cap.release()
+cv2.destroyAllWindows()
+pygame.quit()
