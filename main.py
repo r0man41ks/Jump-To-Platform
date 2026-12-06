@@ -13,14 +13,15 @@ import wall_list
 clock = pygame.time.Clock()
 mp_drawing = mp.solutions.drawing_utils
 mp_pose = mp.solutions.pose
-font = pygame.font.SysFont(None, 36)
+font_size = 50
+font = pygame.font.Font("fonts/main_menu.ttf", font_size)
 
 cap = cv2.VideoCapture(0, cv2.CAP_DSHOW)
 WIDTH, HEIGHT = (1000, 700)
 screen = pygame.display.set_mode((WIDTH, HEIGHT), pygame.RESIZABLE)
 x, y = WIDTH // 2, HEIGHT - 350
 pers_x, pers_y = 65, 128
-wall_squares = wall_list.wall_squares
+wall_squares = [list(wall) for wall in wall_list.wall_squares]
 jump_speed = 20
 move_speed = 7
 jump_height = 300
@@ -29,9 +30,12 @@ is_jumping = False
 can_jump = False
 text = 'None'
 is_flipped = False
-speed_up = 0
+speed_up = 4
 height = 0
 clouds_move_x = 0
+gamemode = "menu"
+menu_buttons = [["Играть", WIDTH//2-90, HEIGHT-300, False, "game"], ["Выйти", WIDTH//2-90, HEIGHT-220, False, "exit"]]
+game_over = False
 
 last_save = time.time()
 last_landmarks = {}
@@ -60,6 +64,11 @@ jump_img_flipped = pygame.transform.flip(jump_img, True, False)
 
 clouds_list = []
 bg_image = load_image('background.png', WIDTH, HEIGHT)
+menu_bg_image = load_image('bg.png', WIDTH, HEIGHT)
+title = load_image('title.png', WIDTH, 400)
+
+arrow_r = load_image("arrow.png", 36, 55)
+arrow_l = pygame.transform.flip(load_image("arrow.png", 36, 55), True, False)
 
 for i in range(-1, 5):
     clouds_list.append(pygame.transform.flip(load_image("cloud.png", 562, 323), random.choice([True, False]), False))
@@ -81,12 +90,46 @@ with mp_pose.Pose(
         if not ret:
             print("Ошибка Камеры")
             break
-        screen.blit(bg_image, (0,0))
+        for event in pygame.event.get():
+                keys = pygame.key.get_pressed()
+                mouse_x, mouse_y = pygame.mouse.get_pos()
+                if gamemode == 'menu':
+                    for button in menu_buttons:
+                        text_surf = font.render(button[0], True, (255, 255, 255))
+                        button_rect = text_surf.get_rect(topleft=(button[1], button[2]))
+                        if button_rect.collidepoint(mouse_x, mouse_y):
+                            button[3] = True
+                        else:
+                            button[3] = False
+                if gamemode == 'game' and game_over:
+                    if keys[pygame.K_ESCAPE]:
+                        gamemode = 'menu'
+                        height = 0
+                        wall_squares = [list(wall) for wall in wall_list.wall_squares]
+                        game_over = False
+                        speed_up = 1
+                        x, y = WIDTH // 2, HEIGHT - 350
+                        is_jumping = False
+                        can_jump = False
+                        cur_jump_height = 0
+                    elif keys[pygame.K_r]:
+                        height = 0
+                        wall_squares = [list(wall) for wall in wall_list.wall_squares]
+                        game_over = False
+                        speed_up = 1
+                        x, y = WIDTH // 2, HEIGHT - 350
+                        is_jumping = False
+                        can_jump = False
+                        cur_jump_height = 0
+                if event.type == pygame.MOUSEBUTTONDOWN:
+                    if gamemode == 'menu':
+                        for button in menu_buttons:
+                            if button[3]:
+                                gamemode = button[4]
         image = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
         image = cv2.flip(image, 1)
         image.flags.writeable = False
         results = pose.process(image)
-
         image.flags.writeable = True
         image = cv2.cvtColor(image, cv2.COLOR_RGB2BGR)
 
@@ -119,71 +162,84 @@ with mp_pose.Pose(
                 text = "king"
             else:
                 text = "idle"
-            mp_drawing.draw_landmarks(
-                image,
-                results.pose_landmarks,
-                mp_pose.POSE_CONNECTIONS,
-                landmark_drawing_spec=mp_drawing.DrawingSpec(color=(245, 117, 66), thickness=2, circle_radius=2),
-                connection_drawing_spec=mp_drawing.DrawingSpec(color=(245, 66, 230), thickness=2, circle_radius=2)
-            )
-            cv2.putText(image, text, (0, 300), cv2.FONT_HERSHEY_SIMPLEX, 5, (0, 255, 255), 3)
 
-        #отрисовка персов
-        if is_flipped:
-            if is_jumping or not check_collision(x, y + jump_speed, pers_x, pers_y, wall_squares):
-                screen.blit(jump_img, (x, y))
-            elif "going left" == text:
-                screen.blit(walk[walk_frame], (x, y))
+        # отрисовка персов
+        if gamemode == 'game':
+            screen.blit(bg_image, (0, 0))
+            if is_flipped:
+                if is_jumping or not check_collision(x, y + jump_speed, pers_x, pers_y, wall_squares):
+                    screen.blit(jump_img, (x, y))
+                elif "going left" == text:
+                    screen.blit(walk[walk_frame], (x, y))
+                else:
+                    screen.blit(idle_flipped[idle_frame], (x, y))
             else:
-                screen.blit(idle_flipped[idle_frame], (x, y))
-        else:
-            if is_jumping or not check_collision(x, y + jump_speed, pers_x, pers_y, wall_squares):
-                screen.blit(jump_img_flipped, (x, y))
-            elif "going right" == text:
-                screen.blit(walk_flipped[walk_frame], (x, y))
-            else:
-                screen.blit(idle[idle_frame], (x, y))
-        idle_frame = (idle_frame + 1) % (len(idle))
-        walk_frame = (walk_frame + 1) % (len(walk))
-        for wall in wall_squares:
-            if (wall[4]+wall_list.pogreshonst * 2) + wall[2] >= 0 or wall[2] < HEIGHT:
-                screen.blit(wall[0], (wall[1], wall[2]-wall_list.pogreshonst))
-            wall[2] = wall[2] + speed_up//1
-        if not check_collision(x,y+jump_speed, pers_x, pers_y, wall_squares) and not is_jumping:
-            y += jump_speed
-            can_jump = False
-        elif not check_collision(x,y+speed_up, pers_x, pers_y, wall_squares) and not is_jumping:
-            y += speed_up
-            can_jump = True
-        elif not is_jumping:
-            can_jump = True
-        speed_up += 0.001
-        height += speed_up
-        if is_jumping:
-            y -= jump_speed
-            cur_jump_height += jump_speed
-            if cur_jump_height >= jump_height:
+                if is_jumping or not check_collision(x, y + jump_speed, pers_x, pers_y, wall_squares):
+                    screen.blit(jump_img_flipped, (x, y))
+                elif "going right" == text:
+                    screen.blit(walk_flipped[walk_frame], (x, y))
+                else:
+                    screen.blit(idle[idle_frame], (x, y))
+            idle_frame = (idle_frame + 1) % (len(idle))
+            walk_frame = (walk_frame + 1) % (len(walk))
+            for wall in wall_squares:
+                if (wall[4]+wall_list.pogreshonst * 2) + wall[2] >= 0 or wall[2] < HEIGHT:
+                    screen.blit(wall[0], (wall[1], wall[2]-wall_list.pogreshonst))
+                if not game_over:
+                    wall[2] = wall[2] + speed_up//1
+            if not check_collision(x,y+jump_speed, pers_x, pers_y, wall_squares) and not is_jumping:
+                y += jump_speed
+                can_jump = False
+            elif not check_collision(x,y+speed_up, pers_x, pers_y, wall_squares) and not is_jumping:
+                y += speed_up
+                can_jump = True
+            elif not is_jumping:
+                can_jump = True
+            speed_up += 0.001
+            height += speed_up
+            if is_jumping:
+                y -= jump_speed
+                cur_jump_height += jump_speed
+                if cur_jump_height >= jump_height:
+                    is_jumping = False
+            if check_collision(x,y-jump_speed, pers_x, pers_y, wall_squares):
                 is_jumping = False
-        if check_collision(x,y-jump_speed, pers_x, pers_y, wall_squares):
-            is_jumping = False
 
-        if text == "going left" and not check_collision(x-move_speed,y, pers_x, pers_y, wall_squares):
-            x -= move_speed
-            is_flipped = True
-        elif text == "going right" and not check_collision(x+move_speed,y, pers_x, pers_y, wall_squares):
-            x += move_speed
-            is_flipped = False
-        elif text == "jump" and not is_jumping and can_jump:
-            is_jumping = True
-            can_jump = False
-            cur_jump_height = 0
-        screen.blit(font.render(f"Высота: {int(height//100)}", True, (255, 255, 255)), (10,10))
-        for cloud_id in range(len(clouds_list)):
-            screen.blit(clouds_list[cloud_id], (((WIDTH // 5) * (cloud_id-1) + clouds_move_x)%(WIDTH+clouds_list[cloud_id].get_width())-clouds_list[cloud_id].get_width(), HEIGHT - 150))
-        clouds_move_x += 1
+            if not game_over:
+                if text == "going left" and not check_collision(x-move_speed,y, pers_x, pers_y, wall_squares):
+                    x -= move_speed
+                    is_flipped = True
+                elif text == "going right" and not check_collision(x+move_speed,y, pers_x, pers_y, wall_squares):
+                    x += move_speed
+                    is_flipped = False
+                elif text == "jump" and not is_jumping and can_jump:
+                    is_jumping = True
+                    can_jump = False
+                    cur_jump_height = 0
+                screen.blit(font.render(f"Высота: {int(height//100)}", True, (255, 255, 255)), (10,10))
+            for cloud_id in range(len(clouds_list)):
+                screen.blit(clouds_list[cloud_id], (((WIDTH // 5) * (cloud_id-1) + clouds_move_x)%(WIDTH+clouds_list[cloud_id].get_width())-clouds_list[cloud_id].get_width(), HEIGHT - 150))
+            clouds_move_x += 1
+            if y >= HEIGHT:
+                game_over = True
+            if game_over:
+                speed_up = 0
+                screen.blit(font.render(f"Вы упали :(", True, (255, 255, 255)), (10,10))
+                screen.blit(font.render(f"Чтобы сыграть снова нажмите R", True, (255, 255, 255)), (10, 50))
+                screen.blit(font.render(f"Выйти - ESC", True, (255, 255, 255)), (10, 90))
+        if gamemode == 'menu':
+            screen.blit(menu_bg_image, (0,0))
+            screen.blit(title, (0,-50))
+            for button in menu_buttons:
+                screen.blit(font.render(button[0], True, (255, 255, 255)), (button[1], button[2]))
+                button_rect = text_surf.get_rect(topleft=(button[1], button[2]))
+                if button[3]:
+                    screen.blit(arrow_l, (button_rect.x - 40, button_rect.y))
+                    screen.blit(arrow_r, (button_rect.x + button_rect.width + 4, button_rect.y))
+        if gamemode == 'exit':
+            break
         pygame.display.flip()
-        clock.tick(120)
-        #cv2.imshow('Определение позы', image)
+        clock.tick(60)
 
 cap.release()
 cv2.destroyAllWindows()
