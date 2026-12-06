@@ -29,7 +29,7 @@ is_jumping = False
 can_jump = False
 text = 'None'
 is_flipped = False
-speed_up = 1
+speed_up = 0
 height = 0
 clouds_move_x = 0
 
@@ -101,7 +101,7 @@ with mp_pose.Pose(
             y1 = landmarks[29].y
             y2 = landmarks[30].y
             dist = math.sqrt((x2 - x1) ** 2 + (y2 - y1) ** 2)
-            jumpY = 0.1
+            jumpY = 0.8
             if (last_landmarks != {} and landmarks[31].y - last_landmarks[31].y >= jumpY) and (landmarks[32].y - last_landmarks[32].y >= jumpY):
                 text = "jump"
             elif (abs(landmarks[29].y - landmarks[25].y) < 0.1 and abs(landmarks[30].y - landmarks[26].y) < 0.1) or (abs(landmarks[29].y - landmarks[23].y) < 0.1 and abs(landmarks[30].y - landmarks[24].y) < 0.1):
