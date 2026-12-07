@@ -29,7 +29,10 @@ big_p = load_image("big_p.png", size_big[0], size_big[1] + pogreshonst * 2)
 
 wall_squares = [[pillar, 0, -2000, 20, 2000+HEIGHT],
                 [pillar, 980, -2000, 20, 2000+HEIGHT],
-                [middle_p, 10, HEIGHT - 100, WIDTH - 20, 100],
+                [middle_p, 10, HEIGHT - 200, size_medium[0], size_medium[1]],
+                [middle_p, 10 + size_medium[0], HEIGHT - 200, size_medium[0], size_medium[1]],
+                [middle_p, 10 + size_medium[0] * 2, HEIGHT - 200, size_medium[0], size_medium[1]],
+                [middle_p, 10 + size_medium[0] * 3, HEIGHT - 200, size_medium[0], size_medium[1]],
                 [middle_p, 0, HEIGHT - 300, size_medium[0], size_medium[1]],
                 [middle_p, 200, HEIGHT - 550, size_medium[0], size_medium[1]],
                 [middle_p, 500, HEIGHT - 700, size_medium[0], size_medium[1]],

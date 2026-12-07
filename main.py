@@ -15,6 +15,8 @@ mp_drawing = mp.solutions.drawing_utils
 mp_pose = mp.solutions.pose
 font_size = 50
 font = pygame.font.Font("fonts/main_menu.ttf", font_size)
+cd_font = pygame.font.Font("fonts/main_menu.ttf", font_size * 2)
+FPS = 60
 
 cap = cv2.VideoCapture(0, cv2.CAP_DSHOW)
 WIDTH, HEIGHT = (1000, 700)
@@ -30,12 +32,13 @@ is_jumping = False
 can_jump = False
 text = 'None'
 is_flipped = False
-speed_up = 4
+speed_up = 1
 height = 0
 clouds_move_x = 0
 gamemode = "menu"
-menu_buttons = [["Играть", WIDTH//2-90, HEIGHT-300, False, "game"], ["Выйти", WIDTH//2-90, HEIGHT-220, False, "exit"]]
+menu_buttons = [["Играть", WIDTH//2-90, HEIGHT-300, False, "prepare"], ["Выйти", WIDTH//2-90, HEIGHT-220, False, "exit"]]
 game_over = False
+count_down = 6
 
 last_save = time.time()
 last_landmarks = {}
@@ -66,6 +69,7 @@ clouds_list = []
 bg_image = load_image('background.png', WIDTH, HEIGHT)
 menu_bg_image = load_image('bg.png', WIDTH, HEIGHT)
 title = load_image('title.png', WIDTH, 400)
+absolute = load_image('absolute.png', 500, 500)
 
 arrow_r = load_image("arrow.png", 36, 55)
 arrow_l = pygame.transform.flip(load_image("arrow.png", 36, 55), True, False)
@@ -238,8 +242,16 @@ with mp_pose.Pose(
                     screen.blit(arrow_r, (button_rect.x + button_rect.width + 4, button_rect.y))
         if gamemode == 'exit':
             break
+        if gamemode == "prepare":
+            screen.blit(menu_bg_image, (0,0))
+            screen.blit(absolute, (WIDTH//2-250, HEIGHT//2 - 250))
+            screen.blit(cd_font.render(f"{int(count_down)}", True, (255, 0,0)), (WIDTH//2 - font_size + 20, HEIGHT//2 - font_size))
+            count_down -= 2 / FPS
+            if count_down <= 1:
+                gamemode = "game"
+                count_down = 6
         pygame.display.flip()
-        clock.tick(60)
+        clock.tick(FPS)
 
 cap.release()
 cv2.destroyAllWindows()
