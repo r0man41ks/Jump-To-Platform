@@ -13,6 +13,7 @@ import wall_list
 clock = pygame.time.Clock()
 mp_drawing = mp.solutions.drawing_utils
 mp_pose = mp.solutions.pose
+mp_hands = mp.solutions.hands
 font_size = 50
 font = pygame.font.Font("fonts/main_menu.ttf", font_size)
 cd_font = pygame.font.Font("fonts/main_menu.ttf", font_size * 2)
@@ -32,7 +33,7 @@ is_jumping = False
 can_jump = False
 text = 'None'
 is_flipped = False
-speed_up = 1
+speed_up = 0.8
 height = 0
 clouds_move_x = 0
 gamemode = "menu"
@@ -42,6 +43,8 @@ count_down = 6
 
 last_save = time.time()
 last_landmarks = {}
+
+click_cooldown = 0
 
 def load_image(name, width, height):
     try:
@@ -60,6 +63,7 @@ walk_frame = 0
 idle = [load_image("01.png", pers_x, pers_y), load_image("02.png", pers_x, pers_y), load_image("03.png", pers_x, pers_y), load_image("04.png", pers_x, pers_y)]
 idle_frame = 0
 jump_img = load_image("jump.png", pers_x + 10, pers_y)
+king = load_image("king.png", 137,206)
 
 walk_flipped = [pygame.transform.flip(img, True, False) for img in walk]
 idle_flipped = [pygame.transform.flip(img, True, False) for img in idle]
@@ -84,19 +88,19 @@ def check_collision(new_x, new_y, p_w, p_h, walls):
             return True
     return False
 
-with mp_pose.Pose(
-        min_detection_confidence=0.3,
-        min_tracking_confidence=0.3,
-        model_complexity=0) as pose:
+with mp_pose.Pose(min_detection_confidence=0.3, min_tracking_confidence=0.3, model_complexity=0) as pose, \
+     mp_hands.Hands(min_detection_confidence=0.7, min_tracking_confidence=0.7, model_complexity=0) as hands:
     while cap.isOpened():
         ret, frame = cap.read()
         pygame.event.pump()
         if not ret:
             print("Ошибка Камеры")
             break
+        if click_cooldown > 0:
+            click_cooldown -= 1
+        keys = pygame.key.get_pressed()
+        mouse_x, mouse_y = pygame.mouse.get_pos()
         for event in pygame.event.get():
-                keys = pygame.key.get_pressed()
-                mouse_x, mouse_y = pygame.mouse.get_pos()
                 if gamemode == 'menu':
                     for button in menu_buttons:
                         text_surf = font.render(button[0], True, (255, 255, 255))
@@ -134,8 +138,30 @@ with mp_pose.Pose(
         image = cv2.flip(image, 1)
         image.flags.writeable = False
         results = pose.process(image)
+        results_hands = hands.process(image)
         image.flags.writeable = True
         image = cv2.cvtColor(image, cv2.COLOR_RGB2BGR)
+
+        #руки
+        if results_hands.multi_hand_landmarks and gamemode == "menu":
+            hand_landmarks = results_hands.multi_hand_landmarks[0].landmark
+            index_tip = hand_landmarks[8]
+            thumb_tip = hand_landmarks[4]
+
+            cursor_x = int((1.0 - index_tip.x) * WIDTH)
+            cursor_y = int(index_tip.y * HEIGHT)
+
+            cursor_x = max(0, min(WIDTH - 1, cursor_x))
+            cursor_y = max(0, min(HEIGHT - 1, cursor_y))
+
+            pygame.mouse.set_pos(WIDTH - cursor_x, cursor_y)
+
+            distance = math.sqrt((index_tip.x - thumb_tip.x) ** 2 + (index_tip.y - thumb_tip.y) ** 2)
+
+            if distance < 0.01 and click_cooldown == 0:
+                pygame.event.post(
+                    pygame.event.Event(pygame.MOUSEBUTTONDOWN, {'button': 1, 'pos': (cursor_x, cursor_y)}))
+                click_cooldown = 30
 
         #позы
         if results.pose_landmarks:
@@ -170,20 +196,23 @@ with mp_pose.Pose(
         # отрисовка персов
         if gamemode == 'game':
             screen.blit(bg_image, (0, 0))
-            if is_flipped:
-                if is_jumping or not check_collision(x, y + jump_speed, pers_x, pers_y, wall_squares):
-                    screen.blit(jump_img, (x, y))
-                elif "going left" == text:
-                    screen.blit(walk[walk_frame], (x, y))
+            if not text == "king" or is_jumping or not check_collision(x, y + jump_speed, pers_x, pers_y, wall_squares):
+                if is_flipped:
+                    if is_jumping or not check_collision(x, y + jump_speed, pers_x, pers_y, wall_squares):
+                        screen.blit(jump_img, (x, y))
+                    elif "going left" == text:
+                        screen.blit(walk[walk_frame], (x, y))
+                    else:
+                        screen.blit(idle_flipped[idle_frame], (x, y))
                 else:
-                    screen.blit(idle_flipped[idle_frame], (x, y))
+                    if is_jumping or not check_collision(x, y + jump_speed, pers_x, pers_y, wall_squares):
+                        screen.blit(jump_img_flipped, (x, y))
+                    elif "going right" == text:
+                        screen.blit(walk_flipped[walk_frame], (x, y))
+                    else:
+                        screen.blit(idle[idle_frame], (x, y))
             else:
-                if is_jumping or not check_collision(x, y + jump_speed, pers_x, pers_y, wall_squares):
-                    screen.blit(jump_img_flipped, (x, y))
-                elif "going right" == text:
-                    screen.blit(walk_flipped[walk_frame], (x, y))
-                else:
-                    screen.blit(idle[idle_frame], (x, y))
+                screen.blit(king, (x - 110, y - 70))
             idle_frame = (idle_frame + 1) % (len(idle))
             walk_frame = (walk_frame + 1) % (len(walk))
             for wall in wall_squares:
@@ -209,7 +238,7 @@ with mp_pose.Pose(
             if check_collision(x,y-jump_speed, pers_x, pers_y, wall_squares):
                 is_jumping = False
 
-            if not game_over:
+            if not game_over and not text == "king":
                 if text == "going left" and not check_collision(x-move_speed,y, pers_x, pers_y, wall_squares):
                     x -= move_speed
                     is_flipped = True
