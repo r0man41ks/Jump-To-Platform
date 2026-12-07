@@ -39,5 +39,9 @@ wall_squares = [[pillar, 0, -2000, 20, 2000+HEIGHT],
                 [middle_p, 700, HEIGHT - 900, size_medium[0], size_medium[1]],
                 [small_p, 400, HEIGHT - 900, size_small[0], size_small[1]],
                 [middle_p, 0, HEIGHT - 1000, size_medium[0], size_medium[1]],
-                [middle_p, 450, HEIGHT - 1200, size_medium[0], size_medium[1]],
-                [big_p, WIDTH//2 + 200, HEIGHT - 1400, size_big[0], size_big[1]]]
+                [middle_p, 350, HEIGHT - 1225, size_medium[0], size_medium[1]],
+                [big_p, WIDTH//2 + 200, HEIGHT - 1400, size_big[0], size_big[1]],
+                [middle_p, 350, HEIGHT - 1600, size_medium[0], size_medium[1]],
+                [middle_p, 50, HEIGHT - 1800, size_medium[0], size_medium[1]],
+                [small_p, 500, HEIGHT - 2000, size_small[0], size_small[1]],
+                [big_p, 800, HEIGHT - 2200, size_big[0], size_big[1]]]

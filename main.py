@@ -20,11 +20,11 @@ FPS = 60
 
 cap = cv2.VideoCapture(0, cv2.CAP_DSHOW)
 WIDTH, HEIGHT = (1000, 700)
-screen = pygame.display.set_mode((WIDTH, HEIGHT), pygame.RESIZABLE)
+screen = pygame.display.set_mode((WIDTH, HEIGHT))
 x, y = WIDTH // 2, HEIGHT - 350
 pers_x, pers_y = 65, 128
 wall_squares = [list(wall) for wall in wall_list.wall_squares]
-jump_speed = 20
+jump_speed = 10
 move_speed = 7
 jump_height = 300
 cur_jump_height = 0
@@ -148,7 +148,7 @@ with mp_pose.Pose(
             y1 = landmarks[29].y
             y2 = landmarks[30].y
             dist = math.sqrt((x2 - x1) ** 2 + (y2 - y1) ** 2)
-            jumpY = 0.8
+            jumpY = 0.085
             if (last_landmarks != {} and landmarks[31].y - last_landmarks[31].y >= jumpY) and (landmarks[32].y - last_landmarks[32].y >= jumpY):
                 text = "jump"
             elif (abs(landmarks[29].y - landmarks[25].y) < 0.1 and abs(landmarks[30].y - landmarks[26].y) < 0.1) or (abs(landmarks[29].y - landmarks[23].y) < 0.1 and abs(landmarks[30].y - landmarks[24].y) < 0.1):
