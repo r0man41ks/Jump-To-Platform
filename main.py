@@ -6,6 +6,7 @@ import numpy as np
 import pygame
 import random
 
+pygame.mixer.pre_init(44100, -16, 2, 512)
 pygame.init()
 
 import wall_list
@@ -17,6 +18,7 @@ mp_hands = mp.solutions.hands
 font_size = 50
 font = pygame.font.Font("fonts/main_menu.ttf", font_size)
 cd_font = pygame.font.Font("fonts/main_menu.ttf", font_size * 2)
+cd_font.bold = True
 FPS = 60
 
 cap = cv2.VideoCapture(0, cv2.CAP_DSHOW)
@@ -41,12 +43,15 @@ menu_buttons = [["Играть", WIDTH//2-90, HEIGHT-300, False, "prepare"], ["�
 game_over = False
 count_down = 6
 
+gg_sounded = False
+oh_no_sounded = False
+
 last_save = time.time()
 last_landmarks = {}
 
 click_cooldown = 0
 
-def load_image(name, width, height):
+def load_image(name:str, width:int, height:int):
     try:
         return pygame.transform.scale(pygame.image.load("images/"+name).convert_alpha(), (width, height))
     except:
@@ -78,6 +83,18 @@ absolute = load_image('absolute.png', 500, 500)
 arrow_r = load_image("arrow.png", 36, 55)
 arrow_l = pygame.transform.flip(load_image("arrow.png", 36, 55), True, False)
 
+def load_sound(name: str, volume: int):
+    try:
+        sound = pygame.mixer.Sound("sounds/" + name)
+        sound.set_volume(volume)
+        return sound
+    except:
+        return pygame.mixer.Sound(buffer=b'\x00' * 4)
+
+bg_menu = load_sound("bg_menu.mp3", 0.5)
+git_good = load_sound("hornet_gitgud.mp3", 1)
+oh_no = load_sound("hornet_shaa.mp3", 1)
+
 for i in range(-1, 5):
     clouds_list.append(pygame.transform.flip(load_image("cloud.png", 562, 323), random.choice([True, False]), False))
 def check_collision(new_x, new_y, p_w, p_h, walls):
@@ -88,13 +105,13 @@ def check_collision(new_x, new_y, p_w, p_h, walls):
             return True
     return False
 
+bg_menu.play(-1)
 with mp_pose.Pose(min_detection_confidence=0.3, min_tracking_confidence=0.3, model_complexity=0) as pose, \
      mp_hands.Hands(min_detection_confidence=0.7, min_tracking_confidence=0.7, model_complexity=0) as hands:
     while cap.isOpened():
         ret, frame = cap.read()
         pygame.event.pump()
         if not ret:
-            print("Ошибка Камеры")
             break
         if click_cooldown > 0:
             click_cooldown -= 1
@@ -115,7 +132,7 @@ with mp_pose.Pose(min_detection_confidence=0.3, min_tracking_confidence=0.3, mod
                         height = 0
                         wall_squares = [list(wall) for wall in wall_list.wall_squares]
                         game_over = False
-                        speed_up = 1
+                        speed_up = 0.8
                         x, y = WIDTH // 2, HEIGHT - 350
                         is_jumping = False
                         can_jump = False
@@ -124,11 +141,12 @@ with mp_pose.Pose(min_detection_confidence=0.3, min_tracking_confidence=0.3, mod
                         height = 0
                         wall_squares = [list(wall) for wall in wall_list.wall_squares]
                         game_over = False
-                        speed_up = 1
+                        speed_up = 0.8
                         x, y = WIDTH // 2, HEIGHT - 350
                         is_jumping = False
                         can_jump = False
                         cur_jump_height = 0
+                        gamemode = "prepare"
                 if event.type == pygame.MOUSEBUTTONDOWN:
                     if gamemode == 'menu':
                         for button in menu_buttons:
@@ -195,6 +213,9 @@ with mp_pose.Pose(min_detection_confidence=0.3, min_tracking_confidence=0.3, mod
 
         # отрисовка персов
         if gamemode == 'game':
+            if not gg_sounded:
+                git_good.play()
+                gg_sounded = True
             screen.blit(bg_image, (0, 0))
             if not text == "king" or is_jumping or not check_collision(x, y + jump_speed, pers_x, pers_y, wall_squares):
                 if is_flipped:
@@ -249,7 +270,7 @@ with mp_pose.Pose(min_detection_confidence=0.3, min_tracking_confidence=0.3, mod
                     is_jumping = True
                     can_jump = False
                     cur_jump_height = 0
-                screen.blit(font.render(f"Высота: {int(height//100)}", True, (255, 255, 255)), (10,10))
+            screen.blit(font.render(f"Высота: {int(height//100)}", True, (255, 255, 255)), (10,10))
             for cloud_id in range(len(clouds_list)):
                 screen.blit(clouds_list[cloud_id], (((WIDTH // 5) * (cloud_id-1) + clouds_move_x)%(WIDTH+clouds_list[cloud_id].get_width())-clouds_list[cloud_id].get_width(), HEIGHT - 150))
             clouds_move_x += 1
@@ -257,12 +278,17 @@ with mp_pose.Pose(min_detection_confidence=0.3, min_tracking_confidence=0.3, mod
                 game_over = True
             if game_over:
                 speed_up = 0
+                if not oh_no_sounded:
+                    oh_no_sounded = True
+                    oh_no.play()
                 screen.blit(font.render(f"Вы упали :(", True, (255, 255, 255)), (10,10))
-                screen.blit(font.render(f"Чтобы сыграть снова нажмите R", True, (255, 255, 255)), (10, 50))
-                screen.blit(font.render(f"Выйти - ESC", True, (255, 255, 255)), (10, 90))
+                screen.blit(font.render(f"Сыграть снова нажмите R", True, (255, 255, 255)), (10, 60))
+                screen.blit(font.render(f"Выйти - ESC", True, (255, 255, 255)), (10, 110))
         if gamemode == 'menu':
             screen.blit(menu_bg_image, (0,0))
             screen.blit(title, (0,-50))
+            gg_sounded = False
+            oh_no_sounded = False
             for button in menu_buttons:
                 screen.blit(font.render(button[0], True, (255, 255, 255)), (button[1], button[2]))
                 button_rect = text_surf.get_rect(topleft=(button[1], button[2]))
@@ -274,8 +300,10 @@ with mp_pose.Pose(min_detection_confidence=0.3, min_tracking_confidence=0.3, mod
         if gamemode == "prepare":
             screen.blit(menu_bg_image, (0,0))
             screen.blit(absolute, (WIDTH//2-250, HEIGHT//2 - 250))
-            screen.blit(cd_font.render(f"{int(count_down)}", True, (255, 0,0)), (WIDTH//2 - font_size + 20, HEIGHT//2 - font_size))
+            screen.blit(cd_font.render(f"{int(count_down)}", True, (0,0,0)), (WIDTH//2 - font_size + 20, HEIGHT//2 - font_size))
             count_down -= 2 / FPS
+            gg_sounded = False
+            oh_no_sounded = False
             if count_down <= 1:
                 gamemode = "game"
                 count_down = 6
