@@ -41,6 +41,8 @@ clouds_move_x = 0
 gamemode = "menu"
 game_over = False
 count_down = 6
+cursor_smooth_x = WIDTH // 2
+cursor_smooth_y = HEIGHT // 2
 
 gg_sounded = False
 oh_no_sounded = False
@@ -168,23 +170,20 @@ with mp_pose.Pose(min_detection_confidence=0.3, min_tracking_confidence=0.3, mod
         image = cv2.flip(image, 1)
         image.flags.writeable = False
         results = pose.process(image)
+        results_hands = hands.process(image)
         image.flags.writeable = True
         if results.pose_landmarks:
             mp_drawing.draw_landmarks(
-                image,
-                results.pose_landmarks,
-                mp_pose.POSE_CONNECTIONS,
-                landmark_drawing_spec=mp_drawing.DrawingSpec(
-                    color=(0, 255, 0),
-                    thickness=2,
-                    circle_radius=0
-                ),
-                connection_drawing_spec=mp_drawing.DrawingSpec(
-                    color=(0, 255, 0),
-                    thickness=2
-                )
+                image, results.pose_landmarks, mp_pose.POSE_CONNECTIONS,
+                landmark_drawing_spec=mp_drawing.DrawingSpec(color=(0, 255, 0), thickness=2, circle_radius=0),
+                connection_drawing_spec=mp_drawing.DrawingSpec(color=(0, 255, 0), thickness=2)
             )
-        results_hands = hands.process(image)
+        if results_hands.multi_hand_landmarks:
+            mp_drawing.draw_landmarks(
+                image, results_hands.multi_hand_landmarks[0], mp_hands.HAND_CONNECTIONS,
+                landmark_drawing_spec=mp_drawing.DrawingSpec(color=(0, 255, 0), thickness=2, circle_radius=0),
+                connection_drawing_spec=mp_drawing.DrawingSpec(color=(0, 255, 0), thickness=2)
+            )
         image.flags.writeable = True
         image = cv2.cvtColor(image, cv2.COLOR_RGB2BGR)
 
@@ -193,20 +192,21 @@ with mp_pose.Pose(min_detection_confidence=0.3, min_tracking_confidence=0.3, mod
             hand_landmarks = results_hands.multi_hand_landmarks[0].landmark
             index_tip = hand_landmarks[8]
             thumb_tip = hand_landmarks[4]
+            target_x = int((1.0 - index_tip.x) * WIDTH)
+            target_y = int(index_tip.y * HEIGHT)
+            target_x = max(0, min(WIDTH - 1, target_x))
+            target_y = max(0, min(HEIGHT - 1, target_y))
+            cursor_smooth_x = cursor_smooth_x + (target_x - cursor_smooth_x) * 0.25
+            cursor_smooth_y = cursor_smooth_y + (target_y - cursor_smooth_y) * 0.25
+            final_x = int(cursor_smooth_x)
+            final_y = int(cursor_smooth_y)
+            current_mouse_x, current_mouse_y = pygame.mouse.get_pos()
 
-            cursor_x = int((1.0 - index_tip.x) * WIDTH)
-            cursor_y = int(index_tip.y * HEIGHT)
-
-            cursor_x = max(0, min(WIDTH - 1, cursor_x))
-            cursor_y = max(0, min(HEIGHT - 1, cursor_y))
-
-            pygame.mouse.set_pos(WIDTH - cursor_x, cursor_y)
-
+            if abs(final_x - current_mouse_x) > 2 or abs(final_y - current_mouse_y) > 2:
+                pygame.mouse.set_pos(WIDTH - final_x, final_y)
             distance = math.sqrt((index_tip.x - thumb_tip.x) ** 2 + (index_tip.y - thumb_tip.y) ** 2)
-
-            if distance < 0.1 and click_cooldown == 0:
-                pygame.event.post(
-                    pygame.event.Event(pygame.MOUSEBUTTONDOWN, {'button': 1, 'pos': (cursor_x, cursor_y)}))
+            if distance < 0.05 and click_cooldown == 0:
+                pygame.event.post(pygame.event.Event(pygame.MOUSEBUTTONDOWN, {'button': 1, 'pos': (WIDTH - final_x, final_y)}))
                 click_cooldown = 30
 
         #позы
@@ -303,8 +303,9 @@ with mp_pose.Pose(min_detection_confidence=0.3, min_tracking_confidence=0.3, mod
             for cloud_id in range(len(clouds_list)):
                 screen.blit(clouds_list[cloud_id], (((WIDTH // 5) * (cloud_id-1) + clouds_move_x)%(WIDTH+clouds_list[cloud_id].get_width())-clouds_list[cloud_id].get_width(), HEIGHT - 150))
             clouds_move_x += 1
-            if y >= HEIGHT:
+            if y >= HEIGHT and not game_over:
                 game_over = True
+                click_cooldown = 30
             if game_over:
                 speed_up = 0
                 if not oh_no_sounded:
@@ -340,7 +341,7 @@ with mp_pose.Pose(min_detection_confidence=0.3, min_tracking_confidence=0.3, mod
             screen.blit(menu_bg_image, (0,0))
             screen.blit(absolute, (WIDTH//2-250, HEIGHT//2 - 250))
             screen.blit(cd_font.render(f"{int(count_down)}", True, (0,0,0)), (WIDTH//2 - font_size + 20, HEIGHT//2 - font_size))
-            count_down -= 1 / FPS
+            count_down -= 3 / FPS
             gg_sounded = False
             oh_no_sounded = False
             if count_down <= 1:
