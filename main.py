@@ -52,6 +52,16 @@ last_landmarks = {}
 
 click_cooldown = 0
 
+def draw_camera(frame, screen):
+    camera_rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+    camera_rgb = cv2.resize(camera_rgb, (320, 240))
+    camera_surface = pygame.surfarray.make_surface(
+        np.transpose(camera_rgb, (1, 0, 2))
+    )
+    camera_x = WIDTH - 320
+    camera_y = HEIGHT - 240
+    screen.blit(camera_surface, (camera_x, camera_y))
+
 def load_image(name:str, width:int, height:int):
     try:
         return pygame.transform.scale(pygame.image.load("images/"+name).convert_alpha(), (width, height))
@@ -156,6 +166,22 @@ with mp_pose.Pose(min_detection_confidence=0.3, min_tracking_confidence=0.3, mod
         image = cv2.flip(image, 1)
         image.flags.writeable = False
         results = pose.process(image)
+        image.flags.writeable = True
+        if results.pose_landmarks:
+            mp_drawing.draw_landmarks(
+                image,
+                results.pose_landmarks,
+                mp_pose.POSE_CONNECTIONS,
+                landmark_drawing_spec=mp_drawing.DrawingSpec(
+                    color=(0, 255, 0),
+                    thickness=2,
+                    circle_radius=0
+                ),
+                connection_drawing_spec=mp_drawing.DrawingSpec(
+                    color=(0, 255, 0),
+                    thickness=2
+                )
+            )
         results_hands = hands.process(image)
         image.flags.writeable = True
         image = cv2.cvtColor(image, cv2.COLOR_RGB2BGR)
@@ -314,6 +340,7 @@ with mp_pose.Pose(min_detection_confidence=0.3, min_tracking_confidence=0.3, mod
             if count_down <= 1:
                 gamemode = "game"
                 count_down = 6
+        draw_camera(image, screen)
         pygame.display.flip()
         clock.tick(FPS)
 
