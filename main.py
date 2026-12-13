@@ -19,7 +19,7 @@ font_size = 50
 font = pygame.font.Font("fonts/main_menu.ttf", font_size)
 cd_font = pygame.font.Font("fonts/main_menu.ttf", font_size * 2)
 cd_font.bold = True
-FPS = 60
+FPS = 30
 
 cap = cv2.VideoCapture(0, cv2.CAP_DSHOW)
 WIDTH, HEIGHT = (1000, 700)
@@ -39,8 +39,6 @@ speed_up = 0.8
 height = 0
 clouds_move_x = 0
 gamemode = "menu"
-menu_buttons = [["Играть", WIDTH//2-90, HEIGHT-300, False, "prepare"], ["Выйти", WIDTH//2-90, HEIGHT-220, False, "exit"]]
-gameover_buttons = [["Играть снова", WIDTH//2-120, HEIGHT-300, False, "prepare"], ["Выйти в меню", WIDTH//2-130, HEIGHT-220, False, "menu"]]
 game_over = False
 count_down = 6
 
@@ -93,6 +91,10 @@ absolute = load_image('absolute.png', 500, 500)
 
 arrow_r = load_image("arrow.png", 36, 55)
 arrow_l = pygame.transform.flip(load_image("arrow.png", 36, 55), True, False)
+
+menu_buttons = [["Играть", 100, HEIGHT-300, False, "prepare", load_image("shadow.png", 200,100)], ["Выйти", 100, HEIGHT-220, False, "exit", load_image("shadow.png", 200,100)]]
+gameover_buttons = [["Играть снова", 100, HEIGHT-300, False, "prepare", load_image("shadow.png", 400,100)], ["Выйти в меню", 100, HEIGHT-220, False, "menu", load_image("shadow.png", 450,100)]]
+text_shadow = load_image("shadow.png", 400,100)
 
 def load_sound(name: str, volume: int):
     try:
@@ -202,7 +204,7 @@ with mp_pose.Pose(min_detection_confidence=0.3, min_tracking_confidence=0.3, mod
 
             distance = math.sqrt((index_tip.x - thumb_tip.x) ** 2 + (index_tip.y - thumb_tip.y) ** 2)
 
-            if distance < 0.01 and click_cooldown == 0:
+            if distance < 0.1 and click_cooldown == 0:
                 pygame.event.post(
                     pygame.event.Event(pygame.MOUSEBUTTONDOWN, {'button': 1, 'pos': (cursor_x, cursor_y)}))
                 click_cooldown = 30
@@ -296,8 +298,8 @@ with mp_pose.Pose(min_detection_confidence=0.3, min_tracking_confidence=0.3, mod
                     is_jumping = True
                     can_jump = False
                     cur_jump_height = 0
-            if not game_over:
-                screen.blit(font.render(f"Высота: {int(height//100)}", True, (255, 255, 255)), (10,10))
+            screen.blit(text_shadow, (0, -10))
+            screen.blit(font.render(f"Высота: {int(height//100)}", True, (255, 255, 255)), (10,10))
             for cloud_id in range(len(clouds_list)):
                 screen.blit(clouds_list[cloud_id], (((WIDTH // 5) * (cloud_id-1) + clouds_move_x)%(WIDTH+clouds_list[cloud_id].get_width())-clouds_list[cloud_id].get_width(), HEIGHT - 150))
             clouds_move_x += 1
@@ -308,9 +310,12 @@ with mp_pose.Pose(min_detection_confidence=0.3, min_tracking_confidence=0.3, mod
                 if not oh_no_sounded:
                     oh_no_sounded = True
                     oh_no.play()
-                screen.blit(font.render(f"Вы упали :(", True, (255, 255, 255)), (WIDTH//2-130,10))
-                screen.blit(font.render(f"Сыграть снова?", True, (255, 255, 255)), (WIDTH//2 - 140, 60))
+                screen.blit(text_shadow, (0,50))
+                screen.blit(text_shadow, (0, 100))
+                screen.blit(font.render(f"Вы упали :(", True, (255, 255, 255)), (10,70))
+                screen.blit(font.render(f"Сыграть снова?", True, (255, 255, 255)), (10, 120))
                 for button in gameover_buttons:
+                    screen.blit(button[5], (button[1] - 10, button[2] - 20))
                     screen.blit(font.render(button[0], True, (255, 255, 255)), (button[1], button[2]))
                     button_rect = text_surf.get_rect(topleft=(button[1], button[2]))
                     if button[3]:
@@ -323,6 +328,7 @@ with mp_pose.Pose(min_detection_confidence=0.3, min_tracking_confidence=0.3, mod
             gg_sounded = False
             oh_no_sounded = False
             for button in menu_buttons:
+                screen.blit(button[5], (button[1] - 10, button[2] - 20))
                 screen.blit(font.render(button[0], True, (255, 255, 255)), (button[1], button[2]))
                 button_rect = text_surf.get_rect(topleft=(button[1], button[2]))
                 if button[3]:
@@ -334,7 +340,7 @@ with mp_pose.Pose(min_detection_confidence=0.3, min_tracking_confidence=0.3, mod
             screen.blit(menu_bg_image, (0,0))
             screen.blit(absolute, (WIDTH//2-250, HEIGHT//2 - 250))
             screen.blit(cd_font.render(f"{int(count_down)}", True, (0,0,0)), (WIDTH//2 - font_size + 20, HEIGHT//2 - font_size))
-            count_down -= 2 / FPS
+            count_down -= 1 / FPS
             gg_sounded = False
             oh_no_sounded = False
             if count_down <= 1:
