@@ -40,6 +40,7 @@ height = 0
 clouds_move_x = 0
 gamemode = "menu"
 menu_buttons = [["Играть", WIDTH//2-90, HEIGHT-300, False, "prepare"], ["Выйти", WIDTH//2-90, HEIGHT-220, False, "exit"]]
+gameover_buttons = [["Играть снова", WIDTH//2-120, HEIGHT-300, False, "prepare"], ["Выйти в меню", WIDTH//2-130, HEIGHT-220, False, "menu"]]
 game_over = False
 count_down = 6
 
@@ -127,31 +128,30 @@ with mp_pose.Pose(min_detection_confidence=0.3, min_tracking_confidence=0.3, mod
                         else:
                             button[3] = False
                 if gamemode == 'game' and game_over:
-                    if keys[pygame.K_ESCAPE]:
-                        gamemode = 'menu'
-                        height = 0
-                        wall_squares = [list(wall) for wall in wall_list.wall_squares]
-                        game_over = False
-                        speed_up = 0.8
-                        x, y = WIDTH // 2, HEIGHT - 350
-                        is_jumping = False
-                        can_jump = False
-                        cur_jump_height = 0
-                    elif keys[pygame.K_r]:
-                        height = 0
-                        wall_squares = [list(wall) for wall in wall_list.wall_squares]
-                        game_over = False
-                        speed_up = 0.8
-                        x, y = WIDTH // 2, HEIGHT - 350
-                        is_jumping = False
-                        can_jump = False
-                        cur_jump_height = 0
-                        gamemode = "prepare"
+                    for button in gameover_buttons:
+                        text_surf = font.render(button[0], True, (255, 255, 255))
+                        button_rect = text_surf.get_rect(topleft=(button[1], button[2]))
+                        if button_rect.collidepoint(mouse_x, mouse_y):
+                            button[3] = True
+                        else:
+                            button[3] = False
                 if event.type == pygame.MOUSEBUTTONDOWN:
                     if gamemode == 'menu':
                         for button in menu_buttons:
                             if button[3]:
                                 gamemode = button[4]
+                    if gamemode == 'game' and game_over:
+                        for button in gameover_buttons:
+                            if button[3]:
+                                gamemode = button[4]
+                                height = 0
+                                wall_squares = [list(wall) for wall in wall_list.wall_squares]
+                                game_over = False
+                                speed_up = 0.8
+                                x, y = WIDTH // 2, HEIGHT - 350
+                                is_jumping = False
+                                can_jump = False
+                                cur_jump_height = 0
         image = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
         image = cv2.flip(image, 1)
         image.flags.writeable = False
@@ -161,7 +161,7 @@ with mp_pose.Pose(min_detection_confidence=0.3, min_tracking_confidence=0.3, mod
         image = cv2.cvtColor(image, cv2.COLOR_RGB2BGR)
 
         #руки
-        if results_hands.multi_hand_landmarks and gamemode == "menu":
+        if results_hands.multi_hand_landmarks and (gamemode == "menu" or (gamemode == "game" and game_over)):
             hand_landmarks = results_hands.multi_hand_landmarks[0].landmark
             index_tip = hand_landmarks[8]
             thumb_tip = hand_landmarks[4]
@@ -270,7 +270,8 @@ with mp_pose.Pose(min_detection_confidence=0.3, min_tracking_confidence=0.3, mod
                     is_jumping = True
                     can_jump = False
                     cur_jump_height = 0
-            screen.blit(font.render(f"Высота: {int(height//100)}", True, (255, 255, 255)), (10,10))
+            if not game_over:
+                screen.blit(font.render(f"Высота: {int(height//100)}", True, (255, 255, 255)), (10,10))
             for cloud_id in range(len(clouds_list)):
                 screen.blit(clouds_list[cloud_id], (((WIDTH // 5) * (cloud_id-1) + clouds_move_x)%(WIDTH+clouds_list[cloud_id].get_width())-clouds_list[cloud_id].get_width(), HEIGHT - 150))
             clouds_move_x += 1
@@ -281,9 +282,15 @@ with mp_pose.Pose(min_detection_confidence=0.3, min_tracking_confidence=0.3, mod
                 if not oh_no_sounded:
                     oh_no_sounded = True
                     oh_no.play()
-                screen.blit(font.render(f"Вы упали :(", True, (255, 255, 255)), (10,10))
-                screen.blit(font.render(f"Сыграть снова нажмите R", True, (255, 255, 255)), (10, 60))
-                screen.blit(font.render(f"Выйти - ESC", True, (255, 255, 255)), (10, 110))
+                screen.blit(font.render(f"Вы упали :(", True, (255, 255, 255)), (WIDTH//2-130,10))
+                screen.blit(font.render(f"Сыграть снова?", True, (255, 255, 255)), (WIDTH//2 - 140, 60))
+                for button in gameover_buttons:
+                    screen.blit(font.render(button[0], True, (255, 255, 255)), (button[1], button[2]))
+                    button_rect = text_surf.get_rect(topleft=(button[1], button[2]))
+                    if button[3]:
+                        screen.blit(arrow_l, (button_rect.x - 40, button_rect.y))
+                        screen.blit(arrow_r, (button_rect.x + button_rect.width + 4, button_rect.y))
+                #screen.blit(font.render(f"Выйти - ESC", True, (255, 255, 255)), (10, 110))
         if gamemode == 'menu':
             screen.blit(menu_bg_image, (0,0))
             screen.blit(title, (0,-50))
